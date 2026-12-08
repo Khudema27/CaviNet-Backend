@@ -123,35 +123,137 @@ class ReportInput:
     result: ResultOut
     generated_by: str
     generated_at: datetime  # timezone-aware, in the doctor's time zone
-
+    previous_case: Case | None = None
+    previous_doctor_name: str | None = None
 
 def _styles() -> dict[str, ParagraphStyle]:
-    base = ParagraphStyle("base", fontName=FONT, fontSize=9.5, leading=13)
+    base = ParagraphStyle(
+        "base",
+        fontName=FONT,
+        fontSize=9,
+        leading=12,
+        textColor=colors.HexColor("#1e293b"),
+    )
+
     return {
         "base": base,
+
         "title": ParagraphStyle(
-            "title", base, fontName=FONT_BOLD, fontSize=24, leading=28, textColor=BRAND
+            "title",
+            base,
+            fontName=FONT_BOLD,
+            fontSize=21,
+            leading=25,
+            textColor=colors.HexColor("#12345a"),
         ),
-        "subtitle": ParagraphStyle("subtitle", base, fontSize=10, textColor=MUTED),
+
+        "subtitle": ParagraphStyle(
+            "subtitle",
+            base,
+            fontSize=9,
+            leading=12,
+            textColor=MUTED,
+        ),
+
+        # Standardized report section headings
         "h2": ParagraphStyle(
-            "h2", base, fontName=FONT_BOLD, fontSize=11.5, leading=14, spaceBefore=5, spaceAfter=2
+            "h2",
+            base,
+            fontName=FONT_BOLD,
+            fontSize=10,
+            leading=13,
+            textColor=colors.HexColor("#12345a"),
+            backColor=colors.HexColor("#eaf0f6"),
+            borderColor=colors.HexColor("#cbd5e1"),
+            borderWidth=0.5,
+            borderPadding=(4, 6, 4, 6),
+            spaceBefore=5,
+            spaceAfter=3,
         ),
-        "label": ParagraphStyle("label", base, fontSize=7.5, leading=9, textColor=MUTED),
-        "value": ParagraphStyle("value", base, fontName=FONT_BOLD, fontSize=9, leading=11.5),
-        "big": ParagraphStyle("big", base, fontName=FONT_BOLD, fontSize=17, leading=21),
-        "medium": ParagraphStyle("medium", base, fontName=FONT_BOLD, fontSize=12, leading=15),
-        "small": ParagraphStyle("small", base, fontSize=8, leading=10.5, textColor=MUTED),
+
+        "label": ParagraphStyle(
+            "label",
+            base,
+            fontSize=7.5,
+            leading=9,
+            textColor=MUTED,
+        ),
+
+        "value": ParagraphStyle(
+            "value",
+            base,
+            fontName=FONT_BOLD,
+            fontSize=8.5,
+            leading=11,
+            textColor=colors.HexColor("#0f172a"),
+        ),
+
+        "big": ParagraphStyle(
+            "big",
+            base,
+            fontName=FONT_BOLD,
+            fontSize=15,
+            leading=18,
+            textColor=colors.HexColor("#12345a"),
+        ),
+
+        "medium": ParagraphStyle(
+            "medium",
+            base,
+            fontName=FONT_BOLD,
+            fontSize=10,
+            leading=13,
+        ),
+
+        "small": ParagraphStyle(
+            "small",
+            base,
+            fontSize=7.5,
+            leading=10,
+            textColor=MUTED,
+        ),
+
         "group": ParagraphStyle(
-            "group", base, fontName=FONT_BOLD, fontSize=8.5, leading=11, alignment=TA_CENTER
+            "group",
+            base,
+            fontName=FONT_BOLD,
+            fontSize=8,
+            leading=10,
+            alignment=TA_CENTER,
         ),
+
         "caption": ParagraphStyle(
-            "caption", base, fontSize=8, leading=10, textColor=MUTED, alignment=TA_CENTER
+            "caption",
+            base,
+            fontSize=7.5,
+            leading=9,
+            textColor=MUTED,
+            alignment=TA_CENTER,
         ),
+
         "banner": ParagraphStyle(
-            "banner", base, fontName=FONT_BOLD, fontSize=13, leading=16, textColor=colors.white
+            "banner",
+            base,
+            fontName=FONT_BOLD,
+            fontSize=12,
+            leading=15,
+            textColor=colors.white,
         ),
-        "banner_note": ParagraphStyle("banner_note", base, fontSize=9, textColor=colors.white),
-        "disclaimer": ParagraphStyle("disclaimer", base, fontName=FONT_BOLD, fontSize=10.5),
+
+        "banner_note": ParagraphStyle(
+            "banner_note",
+            base,
+            fontSize=8,
+            textColor=colors.white,
+        ),
+
+        "disclaimer": ParagraphStyle(
+            "disclaimer",
+            base,
+            fontName=FONT_BOLD,
+            fontSize=9,
+            leading=12,
+        ),
     }
 
 
@@ -484,6 +586,112 @@ def _model(info: ReportInput, styles) -> list:
     return [KeepTogether(parts)]
 
 
+def _followup_comparison(info: ReportInput, styles) -> list:
+    """Show the previous same-patient CT result and its saved doctor feedback."""
+    previous = info.previous_case
+    if previous is None:
+        return []
+
+    current = info.case
+    same_model = bool(
+        current.model_version
+        and previous.model_version == current.model_version
+        and previous.model_is_demo == current.model_is_demo
+    )
+    previous_pct = previous.probability_tb * 100 if previous.probability_tb is not None else None
+    current_pct = current.probability_tb * 100 if current.probability_tb is not None else None
+    previous_date = _date(previous.study_date) if previous.study_date else _datetime(
+        previous.created_at, info.generated_at.tzinfo
+    )
+    current_date = _date(current.study_date) if current.study_date else _datetime(
+        current.created_at, info.generated_at.tzinfo
+    )
+
+    table = Table(
+        [
+            [
+                _p("Measure", styles["label"]),
+                _p("Previous CT scan", styles["label"]),
+                _p("Current CT scan", styles["label"]),
+            ],
+            [
+                _p("Scan date", styles["value"]),
+                _p(previous_date, styles["base"]),
+                _p(current_date, styles["base"]),
+            ],
+            [
+                _p("Predicted class", styles["value"]),
+                _p(previous.result_label or "Not recorded", styles["base"]),
+                _p(current.result_label or "Not recorded", styles["base"]),
+            ],
+            [
+                _p("Probability of TB", styles["value"]),
+                _p(_percent(previous.probability_tb), styles["base"]),
+                _p(_percent(current.probability_tb), styles["base"]),
+            ],
+            [
+                _p("Model version", styles["value"]),
+                _p(previous.model_version or "Not recorded", styles["base"]),
+                _p(current.model_version or "Not recorded", styles["base"]),
+            ],
+        ],
+        colWidths=[52 * mm, 61 * mm, 61 * mm],
+    )
+    table.setStyle(
+        TableStyle(
+            [
+                ("BACKGROUND", (0, 0), (-1, 0), PANEL),
+                ("GRID", (0, 0), (-1, -1), 0.35, RULE),
+                ("VALIGN", (0, 0), (-1, -1), "TOP"),
+                ("LEFTPADDING", (0, 0), (-1, -1), 5),
+                ("RIGHTPADDING", (0, 0), (-1, -1), 5),
+                ("TOPPADDING", (0, 0), (-1, -1), 5),
+                ("BOTTOMPADDING", (0, 0), (-1, -1), 5),
+            ]
+        )
+    )
+    parts = [
+        _p("Previous CT Scan Comparison", styles["h2"]),
+        table,
+    ]
+    if same_model and previous_pct is not None and current_pct is not None:
+        delta = current_pct - previous_pct
+        parts.append(
+            _p(
+                f"Change in TB probability: {delta:+.1f} percentage points "
+                "(current minus previous).",
+                styles["value"],
+            )
+        )
+    else:
+        parts.append(
+            _p(
+                "The scans use different or unrecorded model versions. Their probabilities "
+                "are displayed, but a change is not calculated.",
+                styles["small"],
+            )
+        )
+    previous_feedback = previous.doctor_feedback or "No doctor assessment was saved for the previous scan."
+    previous_reviewer = info.previous_doctor_name or "Not available"
+    previous_reviewed = _datetime(previous.reviewed_at, info.generated_at.tzinfo)
+    parts.extend(
+        [
+            _p("Previous scan doctor's feedback", styles["h2"]),
+            _p(previous_feedback, styles["base"]),
+            _p(
+                f"Reviewed by: {previous_reviewer}    Date: {previous_reviewed}",
+                styles["small"],
+            ),
+            _p(
+                "AI probability changes are decision-support estimates, not proof of clinical "
+                "improvement or worsening. Interpret them with the CT findings and clinical assessment.",
+                styles["small"],
+            ),
+        ]
+    )
+    return parts
+
+
 def _closing(info: ReportInput, styles) -> list:
     disclaimer = Table([[_p(info.result.disclaimer, styles["disclaimer"])]], colWidths=[174 * mm])
     disclaimer.setStyle(
@@ -496,6 +704,16 @@ def _closing(info: ReportInput, styles) -> list:
             ]
         )
     )
+    case = info.case
+    reviewer = getattr(case, "_reviewer_name", None) or "Not available"
+    reviewed = _datetime(case.reviewed_at, info.generated_at.tzinfo)
+    feedback = case.doctor_feedback or "No doctor assessment has been entered for this case."
+    assessment = [
+        _p("Doctor's Clinical Assessment", styles["h2"]),
+        _p(feedback, styles["base"]),
+        Spacer(1, 3),
+        _p(f"Reviewed by: {reviewer}    Date: {reviewed}", styles["small"]),
+    ]
     line = "_" * 34
     signature = Table(
         [
@@ -513,11 +731,11 @@ def _closing(info: ReportInput, styles) -> list:
         TableStyle(
             [
                 ("LEFTPADDING", (0, 0), (-1, -1), 0),
-                ("TOPPADDING", (0, 1), (-1, 1), 14),
+                ("TOPPADDING", (0, 1), (-1, 1), 10),
             ]
         )
     )
-    return [KeepTogether([Spacer(1, 6), disclaimer, Spacer(1, 6), signature])]
+    return [disclaimer, Spacer(1, 7), *assessment, Spacer(1, 6), signature]
 
 
 class _NumberedCanvas(canvas.Canvas):
@@ -568,6 +786,7 @@ def build_report(info: ReportInput) -> bytes:
     story += _result(info, styles)
     story += _slices(info, styles)
     story += _model(info, styles)
+    story += _followup_comparison(info, styles)
     story += _closing(info, styles)
 
     footer = (
@@ -597,9 +816,24 @@ def build_report(info: ReportInput) -> bytes:
 
 
 def report_for(
-    case: Case, patient: Patient, result: ResultOut, doctor_name: str, zone: ZoneInfo
+    case: Case,
+    patient: Patient,
+    result: ResultOut,
+    doctor_name: str,
+    zone: ZoneInfo,
+    *,
+    previous_case: Case | None = None,
+    previous_doctor_name: str | None = None,
 ) -> tuple[bytes, str]:
     """The PDF and its download file name."""
     generated_at = utcnow().astimezone(zone)
-    info = ReportInput(case, patient, result, doctor_name, generated_at)
+    info = ReportInput(
+        case,
+        patient,
+        result,
+        doctor_name,
+        generated_at,
+        previous_case,
+        previous_doctor_name,
+    )
     return build_report(info), report_filename(patient, generated_at)

@@ -84,6 +84,7 @@ def create_app() -> FastAPI:
     app.include_router(auth.router, prefix="/api")
     app.include_router(admin.router, prefix="/api")
     app.include_router(patients.router, prefix="/api")
+    app.include_router(patients.management_router, prefix="/api")
     app.include_router(dashboard.router, prefix="/api")
     app.include_router(cases.router, prefix="/api")
     app.include_router(notifications.router, prefix="/api")

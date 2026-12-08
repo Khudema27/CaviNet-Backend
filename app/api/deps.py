@@ -70,8 +70,11 @@ def require_roles(*roles: Role) -> Callable[..., User]:
 
 require_admin = require_roles(Role.ADMIN)
 require_doctor = require_roles(Role.DOCTOR)
-require_any_role = require_roles(Role.DOCTOR, Role.ADMIN)
+require_management = require_roles(Role.MANAGEMENT)
+require_any_role = require_roles(Role.DOCTOR, Role.ADMIN, Role.MANAGEMENT)
 
 CurrentUser = Annotated[User, Depends(current_user)]
 AdminUser = Annotated[User, Depends(require_admin)]
 DoctorUser = Annotated[User, Depends(require_doctor)]
+
+ManagementUser = Annotated[User, Depends(require_management)]

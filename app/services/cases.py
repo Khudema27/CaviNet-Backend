@@ -215,21 +215,26 @@ def case_dirs_for_patient(db: Session, patient: Patient) -> list[Path]:
     return [storage.case_dir(case_id) for case_id in ids]
 
 
-def recent_cases(db: Session, limit: int) -> list[tuple[Case, Patient]]:
-    rows = db.execute(
+def recent_cases(db: Session, limit: int, assigned_doctor_id: uuid.UUID | None = None) -> list[tuple[Case, Patient]]:
+    statement = (
         select(Case, Patient)
         .join(Patient, Patient.id == Case.patient_id)
         .order_by(Case.created_at.desc(), Case.id)
-        .limit(limit)
-    ).all()
+    )
+    if assigned_doctor_id is not None:
+        statement = statement.where(Patient.assigned_doctor_id == assigned_doctor_id)
+    rows = db.execute(statement.limit(limit)).all()
     return [(row[0], row[1]) for row in rows]
 
 
-def counts(db: Session) -> dict[str, int]:
+def counts(db: Session, assigned_doctor_id: uuid.UUID | None = None) -> dict[str, int]:
     """FR-02.1 case counts."""
 
     def count(*conditions) -> int:
-        return db.scalar(select(func.count()).select_from(Case).where(*conditions)) or 0
+        statement = select(func.count()).select_from(Case).join(Patient, Patient.id == Case.patient_id).where(*conditions)
+        if assigned_doctor_id is not None:
+            statement = statement.where(Patient.assigned_doctor_id == assigned_doctor_id)
+        return db.scalar(statement) or 0
 
     since = utcnow() - timedelta(days=7)
     return {

@@ -14,11 +14,12 @@ from app.models.base import Base, TimestampMixin
 class Role(enum.StrEnum):
     DOCTOR = "doctor"
     ADMIN = "admin"
+    MANAGEMENT = "management"
 
 
 class User(TimestampMixin, Base):
     __tablename__ = "users"
-    __table_args__ = (CheckConstraint("role IN ('doctor', 'admin')", name="role_valid"),)
+    __table_args__ = (CheckConstraint("role IN ('doctor', 'admin', 'management')", name="role_valid"),)
 
     id: Mapped[uuid.UUID] = mapped_column(Uuid, primary_key=True, default=uuid.uuid4)
     email: Mapped[str] = mapped_column(String(254), unique=True, index=True, nullable=False)

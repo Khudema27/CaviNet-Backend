@@ -29,6 +29,7 @@ class AuditAction(enum.StrEnum):
     SCAN_UPLOADED = "scan_uploaded"
     RESULT_VIEWED = "result_viewed"
     REPORT_DOWNLOADED = "report_downloaded"
+    DOCTOR_ASSESSMENT_SAVED = "doctor_assessment_saved"
 
 
 class AuditLog(Base):

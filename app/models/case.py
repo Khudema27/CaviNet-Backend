@@ -72,6 +72,13 @@ class Case(TimestampMixin, Base):
     # entered (CT-only result); [] = entered, none present.
     symptoms: Mapped[list[str] | None] = mapped_column(JSON)
 
+    # Doctor's clinical assessment, stored separately from the AI-generated result.
+    doctor_feedback: Mapped[str | None] = mapped_column(Text)
+    reviewed_by_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
+    reviewed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
     # Series selection (FR-04.3): how many image series were found and which one was used.
     series_found: Mapped[int | None] = mapped_column(Integer)
     series_number: Mapped[int | None] = mapped_column(Integer)

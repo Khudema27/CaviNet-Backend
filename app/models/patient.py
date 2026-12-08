@@ -32,6 +32,10 @@ class Patient(TimestampMixin, Base):
     sex: Mapped[str] = mapped_column(String(8), nullable=False)
     phone: Mapped[str | None] = mapped_column(String(32))
     notes: Mapped[str | None] = mapped_column(Text)
+    phone_country_code: Mapped[str | None] = mapped_column(String(2))
+    assigned_doctor_id: Mapped[uuid.UUID | None] = mapped_column(
+        Uuid, ForeignKey("users.id", ondelete="SET NULL"), index=True
+    )
     created_by_id: Mapped[uuid.UUID | None] = mapped_column(
         Uuid, ForeignKey("users.id", ondelete="SET NULL")
     )

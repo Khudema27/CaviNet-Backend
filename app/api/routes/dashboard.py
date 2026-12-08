@@ -10,10 +10,10 @@ router = APIRouter(prefix="/dashboard", tags=["dashboard"], dependencies=[Depend
 
 
 @router.get("/stats", response_model=DashboardStats)
-def get_stats(_: DoctorUser, db: DbSession) -> DashboardStats:
-    return dashboard_service.stats(db)
+def get_stats(doctor: DoctorUser, db: DbSession) -> DashboardStats:
+    return dashboard_service.stats(db, doctor.id)
 
 
 @router.get("/recent-cases", response_model=list[RecentCase])
-def get_recent_cases(_: DoctorUser, db: DbSession) -> list[RecentCase]:
-    return dashboard_service.recent_cases(db)
+def get_recent_cases(doctor: DoctorUser, db: DbSession) -> list[RecentCase]:
+    return dashboard_service.recent_cases(db, doctor.id)

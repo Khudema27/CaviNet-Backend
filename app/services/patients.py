@@ -7,6 +7,8 @@ table (NFR-3).
 import enum
 import logging
 import uuid
+import secrets
+from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlalchemy import func, or_, select
@@ -72,10 +74,13 @@ def list_patients(
     order: SortOrder = SortOrder.DESC,
     page: int = 1,
     page_size: int = PAGE_SIZE,
+    assigned_doctor_id: uuid.UUID | None = None,
 ) -> tuple[list[Patient], int]:
     """FR-03.3: search by name or MR number (case-insensitive, part of the text is
     enough), sort by one column, and page."""
     conditions = []
+    if assigned_doctor_id is not None:
+        conditions.append(Patient.assigned_doctor_id == assigned_doctor_id)
     text = " ".join((query or "").split())
     if text:
         pattern = f"%{_escape_like(text)}%"
@@ -114,15 +119,18 @@ def _commit(db: Session) -> None:
         raise _mr_taken() from None
 
 
-def create_patient(db: Session, actor: User, data: PatientCreate) -> Patient:
-    if _mr_number_in_use(db, data.mr_number):
-        raise _mr_taken()
+def create_patient(db: Session, actor: User, data: PatientCreate, *, assigned_doctor_id: uuid.UUID | None = None) -> Patient:
+    mr_number = f"MR-{datetime.now(timezone.utc):%Y%m%d}-{secrets.token_hex(3).upper()}"
+    while _mr_number_in_use(db, mr_number):
+        mr_number = f"MR-{datetime.now(timezone.utc):%Y%m%d}-{secrets.token_hex(3).upper()}"
     patient = Patient(
         full_name=data.full_name,
-        mr_number=data.mr_number,
+        mr_number=mr_number,
         date_of_birth=data.date_of_birth,
         sex=data.sex.value,
         phone=data.phone,
+        phone_country_code=data.phone_country_code,
+        assigned_doctor_id=assigned_doctor_id,
         notes=data.notes,
         created_by_id=actor.id,
     )

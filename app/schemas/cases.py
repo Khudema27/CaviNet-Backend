@@ -3,7 +3,7 @@
 import uuid
 from datetime import date, datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field
 
 from app.core.clock import as_utc
 from app.models import Case, Patient
@@ -215,3 +215,45 @@ class CaseOut(BaseModel):
             scan=scan,
             result=result,
         )
+
+
+class DoctorAssessmentIn(BaseModel):
+    """Doctor-authored clinical assessment saved separately from AI findings."""
+
+    model_config = ConfigDict(str_strip_whitespace=True)
+
+    feedback: str = Field(min_length=1, max_length=10000)
+
+
+class DoctorAssessmentOut(BaseModel):
+    feedback: str | None
+    doctor_name: str | None
+    reviewed_at: datetime | None
+
+
+
+class ComparisonScanOut(BaseModel):
+    """A completed scan and its doctor assessment for longitudinal comparison."""
+
+    case_id: uuid.UUID
+    study_date: date | None
+    uploaded_at: datetime
+    completed_at: datetime | None
+    predicted_class: str
+    probability_tb_pct: float
+    model_version: str | None
+    is_demo: bool
+    doctor_feedback: str | None
+    doctor_name: str | None
+    reviewed_at: datetime | None
+
+
+class CaseComparisonOut(BaseModel):
+    """Current case compared with the latest earlier completed scan of the same patient."""
+
+    patient_id: uuid.UUID
+    previous: ComparisonScanOut | None
+    current: ComparisonScanOut
+    probability_change_points: float | None
+    comparable_models: bool
+    comparison_note: str | None
