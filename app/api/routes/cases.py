@@ -248,7 +248,7 @@ def download_report(
 @router.get("/cases/{case_id}/heatmaps/{index}", response_class=FileResponse)
 def get_heatmap(
     case_id: uuid.UUID,
-    _: DoctorUser,
+    doctor: DoctorUser,
     db: DbSession,
     index: int = Path(ge=0, le=999),
 ) -> FileResponse:
@@ -264,7 +264,7 @@ def get_heatmap(
 @router.get("/cases/{case_id}/previews/{index}", response_class=FileResponse)
 def get_preview(
     case_id: uuid.UUID,
-    _: DoctorUser,
+    doctor: DoctorUser,
     db: DbSession,
     index: int = Path(ge=0, le=999),
 ) -> FileResponse:
